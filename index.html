@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Syllabus Planner</title>
+<meta name="claude:search" content="A study planner: add a syllabus as text, a photo or a PDF, get a day-by-day timetable up to the exam date, tick off topics and take AI quizzes. Also known as a syllabus tracker.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap">
+<style>
+:root{--bg:#05080a;--card:#0c1216;--soft:#121b21;--fg:#e6f1f3;--mute:#8ba0a8;--line:#1e2c33;--acc:#4fd8d0;color-scheme:dark;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 'Space Grotesk',system-ui,sans-serif}
+[hidden]{display:none!important}
+main{max-width:1180px;margin:auto;padding:24px 16px;display:grid;gap:14px;grid-template-columns:minmax(0,1fr);align-content:start}
+h1{margin:0;font-size:clamp(28px,5vw,44px);letter-spacing:-.04em;line-height:1.05;border-bottom:1px solid var(--line);padding-bottom:16px}
+h2{margin:0 0 12px;font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--acc)}
+section{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:20px;min-width:0}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+input,textarea{width:100%;box-sizing:border-box;font:inherit;background:var(--soft);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:11px;margin:6px 0 14px}
+button{font:inherit;font-weight:700;min-height:44px;padding:8px 16px;border-radius:6px;border:1px solid var(--acc);background:var(--acc);color:#031314;cursor:pointer}
+button:hover:not(:disabled){filter:brightness(1.12)}button:disabled{opacity:.45;cursor:default}
+button.alt{background:transparent;color:var(--fg);border-color:var(--line)}button.alt:hover{border-color:var(--acc)}
+nav button{flex:1;letter-spacing:.08em}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.row{display:flex;gap:10px;align-items:center}.row label{flex:1}
+label.t{display:flex;gap:12px;padding:10px 0;align-items:flex-start}label.t input{width:18px;height:18px;margin:2px 0;flex:none;accent-color:var(--acc)}
+label.t:has(:checked) span{text-decoration:line-through;opacity:.55}
+small,#msg{color:var(--mute)}#msg{margin:0}#msg:empty{display:none}
+#stats h2{font-size:clamp(44px,8vw,76px);letter-spacing:-.05em;line-height:1;text-transform:none;color:var(--fg)}
+progress{appearance:none;width:100%;height:6px;border:0;background:var(--line);margin:8px 0 14px}
+progress::-webkit-progress-bar{background:var(--line)}progress::-webkit-progress-value{background:var(--acc)}progress::-moz-progress-bar{background:var(--acc)}
+#time{flex:1;font-size:48px;font-weight:500;font-variant-numeric:tabular-nums;letter-spacing:-.04em}
+#focus .row{flex-wrap:wrap}
+#plan{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:14px;align-items:start}
+#quiz{border-color:var(--acc)}
+.opt{display:block;width:100%;text-align:left;margin:8px 0;font-weight:500}
+button.opt.good,button.opt.bad{opacity:1;color:#fff}button.opt.good{background:#10604f}button.opt.bad{background:#7a2e39}
+select{width:100%;font:inherit;background:var(--soft);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:11px;margin:0 0 12px}
+.wrap{flex-wrap:wrap}.edit{padding:8px 0;border-bottom:1px solid var(--line)}.edit input{flex:1 1 140px;width:auto;margin:0}li{margin-bottom:8px}.out{white-space:pre-wrap;margin-top:12px;overflow-wrap:anywhere}pre.out{font:13px/1.5 ui-monospace,monospace;overflow-x:auto}
+#dash button{display:flex;justify-content:space-between;gap:8px;width:100%;margin:6px 0;text-align:left}
+@media(min-width:860px){
+main{grid-template-columns:180px minmax(0,2fr) minmax(0,1fr)}
+h1{grid-column:1/-1}
+nav{grid-column:1;grid-row:2/span 8;flex-direction:column;align-self:start;position:sticky;top:16px}
+nav button{flex:none;text-align:left}
+main>section,#plan,#msg,#reset{grid-column:2/-1}
+main>#stats{grid-column:2}main>#focus{grid-column:3}
+#reset{justify-self:start}
+}
+</style>
+</head>
+<body><main>
+<h1>Syllabus Planner</h1>
+<nav id="tabs" class="row" aria-label="Subjects"></nav>
+<section id="dash"></section>
+<section id="all"><h2>Combined plan</h2><label>Most tasks per day<input type="number" id="lim" min="1" max="30"></label><div id="lines"></div>
+<details><summary>Add many tasks at once</summary><select id="qs" aria-label="Subject"></select><label>Exam date<input type="date" id="qd"></label><textarea id="qt" rows="6" placeholder="One task per line" aria-label="Tasks, one per line"></textarea><button id="qa">Add tasks</button></details></section>
+<section id="setup">
+<label>Exam date<input type="date" id="date"></label>
+<label>Paste syllabus<textarea id="text" rows="6" placeholder="Unit 1: Arrays, Linked lists…"></textarea></label>
+<label>Or add a photo or PDF<input type="file" id="file" accept="image/*,.pdf"></label>
+<button id="make">Make my timetable</button>
+</section>
+<p id="msg" role="status"></p>
+<section id="stats" hidden></section>
+<section id="focus" hidden><h2>Focus timer</h2><div class="row"><span id="time">25:00</span><button id="go">Start</button></div></section>
+<section id="quiz" hidden></section>
+<div id="plan"></div>
+<section id="practice"><h2>Answer practice</h2>
+<input id="aq" placeholder="Question (from a PYQ)" aria-label="Question" list="imp"><datalist id="imp"></datalist>
+<textarea id="ans" rows="5" placeholder="Type your answer" aria-label="Your answer"></textarea>
+<label>Or a photo of your handwritten answer<input type="file" id="aimg" accept="image/*"></label><button id="grade">Check my answer</button><div id="fb" class="out"></div></section>
+<section id="tools"><h2>Study tools</h2><select id="unit" aria-label="Unit"></select><div class="row wrap"><button id="sheet">Revision sheet</button><button id="mock">30-minute mock test</button><button id="code">Coding problem</button></div></section>
+<section id="backup"><h2>Backup</h2><div class="row wrap"><button id="bk" class="alt" hidden>Save backup file</button><label>Restore from a backup file<input type="file" id="rs" accept=".json"></label></div></section>
+<section id="pyq"><h2>Past papers (PYQ)</h2><small>Each PDF is one paper. Photos chosen together count as one paper.</small>
+<input type="file" id="papers" accept="image/*,.pdf" multiple aria-label="Past papers"><button id="addp">Add and analyse</button><div id="found"></div></section>
+<button class="alt" id="reset" hidden>Clear this subject</button>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),KEY='planner';
+let ALL=null,ai=null,busy=false;
+const SUBS=['DSTL','DE','COA','DS','UHV','PYTHON'];
+try{ALL=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(ALL&&ALL.topics)ALL={cur:'DSTL',subs:{DSTL:ALL}};
+ALL=ALL||{cur:'DSTL',subs:{}};
+let S=ALL.subs[ALL.cur]=ALL.subs[ALL.cur]||{};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(ALL))}catch(e){say('Storage is full or blocked, so this may not be saved.')}};
+const say=t=>$('msg').textContent=t;
+const el=(tag,text,parent)=>{const e=document.createElement(tag);e.textContent=text;parent&&parent.append(e);return e};
+const ready=window.claude?.use?claude.use('sample').then(s=>ai=s):Promise.resolve();
+const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
+const daysLeft=()=>Math.round((new Date(S.date+'T00:00')-today())/864e5);
+
+async function pdfText(f){
+  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  const doc=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;
+  let out='';
+  for(let i=1;i<=doc.numPages;i++){const c=await(await doc.getPage(i)).getTextContent();out+=c.items.map(x=>x.str).join(' ')+'\n'}
+  return out;
+}
+
+$('make').onclick=async()=>{
+  const date=$('date').value,f=$('file').files[0];let text=$('text').value.trim();
+  if(!date||new Date(date+'T00:00')<=today())return say('Pick an exam date after today.');
+  if(!text&&!f)return say('Add your syllabus first.');
+  $('make').disabled=busy=true;say('Reading your syllabus…');
+  try{
+    await ready;
+    if(!ai&&(f||!text))throw new Error('Files need AI, which is not available here. Paste the syllabus as text.');
+    const opts={};
+    if(f&&f.type.startsWith('image/')){
+      if(!(await ai.limits()).images)throw new Error('Photos are not supported here. Paste the text instead.');
+      opts.images=[f];
+    }else if(f){
+      const t=await pdfText(f);
+      if(!t.trim())throw new Error('This PDF has no readable text. Upload a photo of the page.');
+      text+='\n'+t;
+    }
+    const units=!ai?[{unit:'Syllabus',topics:text.split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean)}]:await ai.json('Extract the study topics from this syllabus (text and/or attached image). Return only JSON: [{"unit":"name","topics":["short topic"]}]. Use only what is in the syllabus.\n\n'+text.slice(0,20000),opts);
+    const topics=units.flatMap(u=>u.topics.map(n=>({u:u.unit,n,done:false})));
+    if(!topics.length)throw new Error('No topics found.');
+    Object.assign(S,{date,topics});save();say('');render();
+  }catch(e){say(e.message||'That did not work. Try again.')}
+  $('make').disabled=busy=false;
+};
+
+function render(){
+  $('tabs').replaceChildren();
+  SUBS.forEach(n=>{const b=el('button',n,$('tabs'));if(n!==ALL.cur)b.className='alt';b.onclick=()=>{
+    if(busy)return say('Please wait for this to finish.');
+    ALL.cur=n;S=ALL.subs[n]=ALL.subs[n]||{};save();say('');$('quiz').hidden=true;$('text').value='';$('file').value='';$('date').value='';$('papers').value='';render()}});
+  const has=!!S.topics;$('setup').hidden=has;$('focus').hidden=$('stats').hidden=!has;$('reset').hidden=!has&&!S.papers;$('plan').replaceChildren();
+  found();
+  if(!has)return;
+  const left=daysLeft(),todo=S.topics.filter(t=>!t.done),done=S.topics.length-todo.length;
+  const rev=left>4?Math.max(1,Math.floor(left*.15)):0,study=Math.max(1,left-rev),per=Math.ceil(todo.length/study);
+  const s=$('stats');s.replaceChildren();
+  el('h2',left>0?left+' days left':'Exam day has arrived',s);
+  el('div',done+' of '+S.topics.length+' topics done. '+(todo.length?'Cover about '+per+' a day.':'All covered!'),s);
+  const p=el('progress','',s);p.max=S.topics.length;p.value=done;
+  let streak=0;const d0=today();if(!(S.days||[]).includes(d0.toDateString()))d0.setDate(d0.getDate()-1);
+  while((S.days||[]).includes(d0.toDateString())){streak++;d0.setDate(d0.getDate()-1)}
+  el('p','🔥 '+streak+' day streak · '+Math.round(done/S.topics.length*100)+'% complete',s);
+  const weak=S.topics.filter(t=>t.weak);
+  if(weak.length){const w=el('button','Retry '+weak.length+' weak topic(s)',s);w.className='alt';w.onclick=()=>quiz(weak,w)}
+  const q=el('button','Quiz me on finished topics',s);q.disabled=!done;q.onclick=()=>quiz(S.topics.filter(t=>t.done),q);
+  const now=iso(today()),plan={},auto=todo.filter(t=>!(t.d>=now));
+  const days=Math.min(study,auto.length),size=Math.floor(auto.length/(days||1)),extra=auto.length%(days||1);
+  let i=0;
+  for(let d=0;d<days;d++){const n=size+(d<extra?1:0),dt=today();dt.setDate(dt.getDate()+d);plan[iso(dt)]=auto.slice(i,i+=n)}
+  todo.filter(t=>t.d>=now).forEach(t=>(plan[t.d]=plan[t.d]||[]).push(t));
+  Object.keys(plan).sort().forEach(k=>card((k===now?'Today · ':'')+new Date(k+'T00:00').toDateString().slice(0,10),plan[k]));
+  const ed=el('button','Edit timetable',s);ed.className='alt';ed.onclick=edit;
+  if(rev&&todo.length){const c=el('section','',$('plan'));el('h2','Last '+rev+' day(s): revision',c);el('small','Retake quizzes and redo weak topics.',c)}
+  if(done)card('Done',S.topics.filter(t=>t.done));
+}
+
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+function edit(){
+  if(busy)return say('Please wait for this to finish.');
+  const sub=S,z=panel('Edit timetable'),rows=[];
+  const field=(type,value,label,parent)=>{const x=el('input','',parent);x.type=type;x.value=value;x.setAttribute('aria-label',label);x.placeholder=label;return x};
+  el('p','Exam date',z);const exam=field('date',sub.date,'Exam date',z);
+  el('p','Change a topic, or give it a study date. Leave the date empty to schedule it automatically.',z);
+  const box=el('div','',z);
+  const add=t=>{const r=el('div','',box);r.className='row wrap edit';
+    const n=field('text',t.n,'Topic',r),u=field('text',t.u,'Unit',r),d=field('date',t.d||'','Study date',r);
+    const row={t,n,u,d};rows.push(row);
+    const x=el('button','Remove',r);x.className='alt';x.onclick=()=>{rows.splice(rows.indexOf(row),1);r.remove()}};
+  sub.topics.forEach(add);
+  const more=el('button','Add topic',z);more.className='alt';more.onclick=()=>add({u:'Extra',n:'',done:false});
+  el('button','Save changes',z).onclick=()=>{
+    const list=rows.filter(r=>r.n.value.trim()).map(r=>Object.assign(r.t,{n:r.n.value.trim(),u:r.u.value.trim()||'Extra',d:r.d.value}));
+    if(!list.length||!exam.value)return say('Keep at least one topic and an exam date.');
+    if(list.some(t=>t.d&&t.d>exam.value))return say('A study date is after the exam date.');
+    sub.topics=list;sub.date=exam.value;save();z.hidden=true;say('');render();
+  };
+}
+
+function card(title,list){
+  const c=el('section','',$('plan'));el('h2',title,c);
+  list.forEach(t=>{
+    const r=el('div','',c);r.className='row';const l=el('label','',r);l.className='t';
+    const b=el('input','',l);b.type='checkbox';b.checked=t.done;b.onchange=()=>{t.done=b.checked;const d=today().toDateString();S.days=S.days||[];if(t.done&&!S.days.includes(d))S.days.push(d);save();render()};
+    const w=el('span',t.n+' ',l);el('small',t.u+(t.weak?' · weak':''),w);
+    const x=el('button','Explain',r);x.className='alt';x.onclick=()=>explain(t,x);
+  });
+  const q=el('button','Quiz these',c);q.className='alt';q.onclick=()=>quiz(list,q);
+}
+
+async function explain(t,btn){
+  btn.disabled=busy=true;say('Writing a short explanation…');
+  try{
+    await ready;if(!ai)throw new Error('AI is unavailable here.');
+    const r=await ai('Explain this exam topic to a student in under 150 words, in plain text, with one example. Topic: '+t.u+': '+t.n);
+    const z=$('quiz');z.hidden=false;z.replaceChildren();el('h2',t.n,z);el('p',r.text,z).style.whiteSpace='pre-wrap';el('button','Close',z).onclick=()=>z.hidden=true;z.scrollIntoView();say('');
+  }catch(e){say(e.message||'That did not work. Try again.')}
+  btn.disabled=busy=false;
+}
+
+let tick,end;
+$('go').onclick=()=>{
+  const stop=()=>{clearInterval(tick);tick=0;$('go').textContent='Start'};
+  if(tick){stop();$('time').textContent='25:00';return}
+  end=Date.now()+15e5;$('go').textContent='Reset';
+  tick=setInterval(()=>{const s=Math.max(0,Math.round((end-Date.now())/1000));$('time').textContent=String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0');if(!s){stop();$('time').textContent='Break time!'}},500);
+};
+
+async function quiz(list,btn){
+  btn.disabled=busy=true;say('Writing your questions…');
+  try{
+    await ready;
+    if(!ai)throw new Error('AI is unavailable here.');
+    const pick=[...list].sort(()=>Math.random()-.5).slice(0,8).map(t=>t.u+': '+t.n);
+    window.asked=list;
+    const qs=await ai.json('Write 5 multiple-choice exam questions on these topics. Return only JSON: [{"q":"","options":["","","",""],"answer":0,"why":"","topic":""}] where answer is the index of the correct option and topic is copied exactly from the list, without the unit name.\n'+pick.join('\n')+'\nDo not repeat or reword any of these earlier questions; test a different angle:\n'+(S.seen||[]).join('\n'),{cache:false});
+    S.seen=[...(S.seen||[]),...qs.map(x=>x.q)].slice(-60);save();
+    say('');show(qs,0,0);
+  }catch(e){say(e.message||'Quiz failed. Try again.')}
+  btn.disabled=busy=false;
+}
+
+function show(qs,i,score){
+  const z=$('quiz');z.hidden=false;z.replaceChildren();z.scrollIntoView();
+  if(i>=qs.length){el('h2','You scored '+score+' / '+qs.length,z);el('button','Close',z).onclick=()=>{z.hidden=true;render()};return}
+  const q=qs[i];el('small','Question '+(i+1)+' of '+qs.length+' · Score '+score,z);const bar=el('progress','',z);bar.max=qs.length;bar.value=i+1;el('h2',q.q,z);
+  const btns=q.options.map((o,k)=>{const b=el('button',o,z);b.className='alt opt';b.onclick=()=>{
+    const ok=k===q.answer;const hit=window.asked.find(t=>t.n===q.topic);if(hit){hit.weak=!ok;save()}btns.forEach(x=>x.disabled=true);btns[q.answer]?.classList.add('good');btns[q.answer]?.prepend('✓ ');if(!ok){btns[k].classList.add('bad');btns[k].prepend('✗ ')}
+    el('p',(ok?'Correct. ':'Not quite. Answer: '+q.options[q.answer]+'. ')+q.why,z);
+    el('button','Next',z).onclick=()=>show(qs,i+1,score+ok);
+  };return b});
+}
+
+async function pages(f){
+  if(f.type.startsWith('image/'))return{images:[f]};
+  const text=await pdfText(f);
+  if(text.trim().length>200)return{text};
+  const doc=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise,images=[];
+  for(let i=1;i<=Math.min(doc.numPages,8);i++){
+    const pg=await doc.getPage(i),v=pg.getViewport({scale:1.5}),c=document.createElement('canvas');
+    c.width=v.width;c.height=v.height;await pg.render({canvasContext:c.getContext('2d'),viewport:v}).promise;
+    images.push(await new Promise(r=>c.toBlob(r,'image/jpeg',.8)));
+  }
+  return{images};
+}
+const ASK='List every question in this exam paper. Return only a JSON array of short question strings.';
+async function read(part){
+  if(part.text)return ai.json(ASK+'\n\n'+part.text.slice(0,20000));
+  if(!(await ai.limits()).images)throw new Error('Photos and scanned PDFs are not supported here.');
+  let out=[];
+  for(let i=0;i<part.images.length;i+=4)out=out.concat(await ai.json(ASK,{images:part.images.slice(i,i+4)}));
+  return out;
+}
+$('addp').onclick=async()=>{
+  const files=[...$('papers').files];if(!files.length)return say('Choose your past papers first.');
+  $('addp').disabled=busy=true;
+  try{
+    await ready;if(!ai)throw new Error('AI is unavailable here.');
+    const photos=files.filter(f=>f.type.startsWith('image/'));
+    const groups=files.filter(f=>!photos.includes(f)).map(f=>[f]);if(photos.length)groups.push(photos);
+    S.papers=S.papers||[];
+    for(const [i,g] of groups.entries()){
+      say('Reading paper '+(i+1)+' of '+groups.length+'…');
+      const name=g.map(f=>f.name).join(', ');
+      if(S.papers.some(p=>p.name===name))continue;
+      const part=g.length>1?{images:g}:await pages(g[0]);
+      S.papers.push({name,qs:await read(part)});save();
+    }
+    say('Finding repeated questions…');
+    const all=S.papers.map((p,i)=>'Paper '+(i+1)+':\n'+p.qs.join('\n')).join('\n\n');
+    S.result=await ai.json('These are past papers for '+ALL.cur+'. Group questions that ask the same thing even if worded differently. Return only JSON: {"repeated":[{"q":"","count":2}],"important":[{"q":"","why":""}]}. repeated: only questions in 2 or more different papers, count = number of papers, highest first. important: the 10 to study first, judged from these papers only.\n\n'+all.slice(0,60000),{cache:false});
+    save();say('');$('papers').value='';render();
+  }catch(e){say(e.message||'Could not read the papers. Try again.')}
+  $('addp').disabled=busy=false;
+};
+function found(){
+  const z=$('found');z.replaceChildren();const n=(S.papers||[]).length;if(!n)return;
+  el('p',n+' paper(s) added. '+(n<10?'Early estimate: add '+(10-n)+' more for a stronger one.':'Based on '+n+' papers.'),z);
+  const r=S.result;if(!r)return;
+  el('h2','Most repeated',z);
+  if(!r.repeated.length)el('p','No repeats found yet.',z);
+  r.repeated.forEach(x=>el('p',x.count+'× · '+x.q,z));
+  el('h2','Most important',z);const ol=el('ol','',z);
+  r.important.forEach(x=>el('small',' '+x.why,el('li',x.q,ol)));
+  const b=el('button','Quiz me on these',z);b.onclick=()=>quiz(r.important.map(x=>({u:ALL.cur,n:x.q})),b);
+}
+
+$('reset').onclick=e=>{
+  const b=e.target;if(busy)return;
+  if(b.textContent==='Clear this subject'){b.textContent='Tap again to erase';return}
+  S=ALL.subs[ALL.cur]={};save();
+  b.textContent='Clear this subject';$('quiz').hidden=true;say('');render();
+};
+render();
+</script>
+<script>
+let dl=null;
+if(window.claude?.use)claude.use('downloads').then(d=>{dl=d;$('bk').hidden=!d});
+else{dl={save:async({filename,data})=>{const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));l.download=filename;l.click();setTimeout(()=>URL.revokeObjectURL(l.href),1000)}};$('bk').hidden=false}
+async function run(btn,msg,fn){
+  if(busy)return say('Please wait for this to finish.');
+  busy=btn.disabled=true;say(msg);
+  try{await ready;if(!ai)throw new Error('AI is unavailable here.');await fn();say('')}
+  catch(e){say(e.message||'That did not work. Try again.')}
+  busy=btn.disabled=false;
+}
+function panel(title){const z=$('quiz');z.hidden=false;z.replaceChildren();el('h2',title,z);el('button','Close',z).className='alt';z.lastChild.onclick=()=>z.hidden=true;z.scrollIntoView();return z}
+async function photo(input){
+  const f=input.files[0];if(!f)return{};
+  if(!(await ai.limits()).images)throw new Error('Photos are not supported here. Type it instead.');
+  return{images:[f]};
+}
+const base=render;
+let shown;
+render=function(){
+  base();
+  const d=$('dash');d.replaceChildren();el('h2','Exam dashboard',d);
+  const rows=SUBS.map(n=>{const s=ALL.subs[n]||{},t=s.topics||[],todo=t.filter(x=>!x.done).length;
+    const left=s.date?Math.round((new Date(s.date+'T00:00')-today())/864e5):null;
+    return{n,t,todo,left,need:t.length&&left>=0?todo/Math.max(1,left):0}});
+  const top=[...rows].sort((a,b)=>b.need-a.need)[0];
+  el('p',top.need?'Focus today: '+top.n:'Add a syllabus to see what needs attention.',d);
+  rows.forEach(r=>{const b=el('button','',d);b.className='alt';el('span',r.n,b);
+    el('small',r.t.length?(r.left<0?'Exam date passed':r.left+' days')+' · '+Math.round((r.t.length-r.todo)/r.t.length*100)+'%':'Not set up',b);
+    b.onclick=()=>$('tabs').children[SUBS.indexOf(r.n)].click()});
+  const u=$('unit');u.replaceChildren();[...new Set((S.topics||[]).map(t=>t.u))].forEach(n=>el('option',n,u));
+  u.hidden=$('sheet').hidden=!S.topics;$('mock').hidden=!S.topics&&!S.result;$('code').hidden=!['DS','PYTHON'].includes(ALL.cur);
+  $('tools').hidden=$('mock').hidden&&$('code').hidden;
+  $('imp').replaceChildren();(S.result?.important||[]).forEach(x=>el('option','',$('imp')).value=x.q);
+  if(shown!==ALL.cur){shown=ALL.cur;$('aq').value=$('ans').value=$('aimg').value='';$('fb').textContent=''}
+};
+$('grade').onclick=e=>{
+  const q=$('aq').value.trim(),a=$('ans').value.trim();
+  if(!q||(!a&&!$('aimg').files[0]))return say('Add the question and your answer.');
+  run(e.target,'Checking your answer…',async()=>{
+    const r=await ai('You are a fair university examiner for '+ALL.cur+'. In plain text give: a rough score out of 10, what is good, what is missing or wrong, and the key points of a strong answer.\nQuestion: '+q+'\nStudent answer (typed and/or in the photo): '+a,await photo($('aimg')));
+    $('fb').textContent=r.text;
+  });
+};
+$('sheet').onclick=e=>{
+  const unit=$('unit').value,sub=S;
+  run(e.target,'Making your revision sheet…',async()=>{
+    sub.sheets=sub.sheets||{};
+    if(!sub.sheets[unit]){
+      const topics=sub.topics.filter(t=>t.u===unit).map(t=>t.n).join(', ');
+      sub.sheets[unit]=(await ai('Write a one-page revision sheet in plain text (no markdown) for '+ALL.cur+', unit "'+unit+'". Topics: '+topics+'. Include key definitions, formulas and small ASCII diagrams where useful.')).text;save();
+    }
+    el('pre',sub.sheets[unit],panel(unit)).className='out';
+  });
+};
+$('mock').onclick=e=>run(e.target,'Setting your paper…',async()=>{
+  const sub=S;sub.mocked=sub.mocked||[];
+  const src=[...(sub.topics||[]).map(t=>t.u+': '+t.n),...(sub.result?.important||[]).map(x=>x.q)].sort(()=>Math.random()-.5).slice(0,15);
+  const qs=await ai.json('Set a new 30-minute mock test for '+ALL.cur+' with 5 written questions on these. Return only a JSON array of question strings, each ending with its marks.\n'+src.join('\n')+'\nDo not repeat or reword these earlier questions:\n'+sub.mocked.join('\n'),{cache:false});
+  sub.mocked=[...sub.mocked,...qs].slice(-40);save();
+  const z=panel('Mock test'),clock=el('p','',z),end=Date.now()+18e5;
+  const sheet=el('ol','',z);qs.forEach(q=>el('li',q,sheet));
+  el('p','Write on paper and upload it below, or type here. You can do both.',z);
+  const boxes=qs.map((q,i)=>{const t=el('textarea','',z);t.rows=3;t.placeholder='Answer '+(i+1);t.setAttribute('aria-label','Answer '+(i+1));return t});
+  const lab=el('label','Upload your solution (photos or PDF)',z),up=el('input','',lab);up.type='file';up.multiple=true;up.accept='image/*,.pdf';
+  const b=el('button','Submit',z),out=el('div','',z);out.className='out';
+  const tick=setInterval(()=>{const s=Math.max(0,Math.round((end-Date.now())/1000));
+    if(!b.isConnected)return clearInterval(tick);
+    clock.textContent=s?'Time left: '+(s/60|0)+':'+String(s%60).padStart(2,'0'):'Time is up. Upload your sheet and submit.';
+    if(!s){boxes.forEach(x=>x.readOnly=true);clearInterval(tick)}},500);
+  b.onclick=()=>run(b,'Marking your paper…',async()=>{
+    let text='',images=[];
+    for(const f of up.files){const part=await pages(f);if(part.text)text+=part.text+'\n';else images.push(...part.images)}
+    if(images.length){
+      if(!(await ai.limits()).images)throw new Error('Photos and scanned PDFs are not supported here.');
+      for(let i=0;i<images.length;i+=4)text+=(await ai('Copy out exactly what the student wrote on these answer pages, keeping question numbers. Describe any diagrams. Do not correct anything.',{images:images.slice(i,i+4)})).text+'\n';
+    }
+    if(!text.trim()&&!boxes.some(x=>x.value.trim()))throw new Error('Add your answers first.');
+    clearInterval(tick);
+    out.textContent=(await ai('Mark this mock test fairly. Plain text: marks and what is missing for each question, then the total. Unanswered questions get zero.\n'+qs.map((q,i)=>'Q'+(i+1)+': '+q+'\nTyped answer: '+boxes[i].value).join('\n\n')+'\n\nUploaded solution:\n'+text.slice(0,40000))).text;
+  });
+});
+$('code').onclick=e=>run(e.target,'Picking a problem…',async()=>{
+  const lang=ALL.cur==='PYTHON'?'Python':'C++';S.coded=S.coded||[];
+  const p=await ai.json('Give one small '+lang+' practice problem for a student'+(S.topics?' on one of: '+S.topics.map(t=>t.n).join(', '):'')+'. Avoid these titles: '+S.coded.join(', ')+'. Return only JSON: {"title":"","problem":"with an example","hints":["","",""]}',{cache:false});
+  S.coded=[...S.coded,p.title].slice(-40);save();
+  const z=panel(p.title);el('div',p.problem,z).className='out';
+  let n=0;const hint=el('button','Show a hint',z),hs=el('div','',z);hint.className='alt';
+  hint.onclick=()=>{el('p',p.hints[n++],hs);hint.disabled=n>=p.hints.length};
+  const box=el('textarea','',z);box.rows=10;box.spellcheck=false;box.setAttribute('aria-label','Your code');box.placeholder='Write your '+lang+' code';
+  const b=el('button','Review my code',z),out=el('div','',z);out.className='out';
+  b.onclick=()=>run(b,'Reviewing…',async()=>{out.textContent=(await ai('Review this '+lang+' solution in plain text: is it correct, which inputs break it, and one improvement. Do not rewrite it fully.\nProblem: '+p.problem+'\nCode:\n'+box.value)).text});
+});
+$('bk').onclick=()=>dl.save({filename:'syllabus-backup.json',data:JSON.stringify(ALL)}).catch(()=>say('Backup was not saved.'));
+$('rs').onchange=async e=>{
+  const f=e.target.files[0];if(!f||busy)return;
+  try{
+    const d=JSON.parse(await f.text());
+    if(!d.subs||!SUBS.includes(d.cur))throw 0;
+    ALL=d;S=ALL.subs[ALL.cur]=ALL.subs[ALL.cur]||{};shown=null;save();$('quiz').hidden=true;render();say('Backup restored.');
+  }catch(x){say('That is not a backup from this planner.')}
+  e.target.value='';
+};
+let weekOnly=true;
+SUBS.forEach(n=>el('option',n,$('qs')));
+function combined(){
+  const days={},z=$('lines');z.replaceChildren();
+  SUBS.filter(n=>ALL.subs[n]?.topics).sort((a,b)=>ALL.subs[a].date.localeCompare(ALL.subs[b].date)).forEach(n=>{
+    const s=ALL.subs[n],left=Math.round((new Date(s.date+'T00:00')-today())/864e5);if(left<0)return;
+    const rev=left>4?Math.max(1,Math.floor(left*.15)):0,study=Math.max(1,left-rev),todo=s.topics.filter(t=>!t.done),now=iso(today());
+    const auto=todo.filter(t=>!(t.d>=now));
+    const put=(k,t)=>(days[k]=days[k]||[]).push({n,s,t});
+    todo.filter(t=>t.d>=now).forEach(t=>put(t.d,t));
+    for(let d=0,i=0;d<study&&i<auto.length;d++){const c=Math.ceil((auto.length-i)/(study-d)),dt=today();dt.setDate(dt.getDate()+d);auto.slice(i,i+=c).forEach(t=>put(iso(dt),t))}
+  });
+  const lim=ALL.limit||5,fit={},end=Object.keys(days).sort().pop();let carry=[],late=0;$('lim').value=lim;
+  for(let d=0;end;d++){
+    const dt=today();dt.setDate(dt.getDate()+d);const k=iso(dt);if(k>end&&!carry.length)break;
+    dt.setDate(dt.getDate()+1);const next=iso(dt),pool=[...carry,...(days[k]||[])].sort((a,b)=>a.s.date.localeCompare(b.s.date));carry=[];
+    pool.forEach(x=>{const list=fit[k]=fit[k]||[];if(x.t.d===k||list.length<lim)list.push(x);else if(next<x.s.date)carry.push(x);else late++});
+  }
+  if(late)el('p','⚠ '+late+' task(s) cannot fit before their exams. Raise the daily limit or remove less important ones.',z);
+  const keys=Object.keys(fit).filter(k=>fit[k].length).sort();
+  if(!keys.length)return el('p','Add tasks and exam dates to see your combined plan.',z);
+  keys.slice(0,weekOnly?7:keys.length).forEach(k=>{
+    el('p',new Date(k+'T00:00').toDateString().slice(0,10),z).style.fontWeight=700;
+    days[k]=fit[k];
+    days[k].forEach(({n,s,t})=>{const l=el('label','',z);l.className='t';const b=el('input','',l);b.type='checkbox';
+      b.onchange=()=>{t.done=true;const d=today().toDateString();s.days=s.days||[];if(!s.days.includes(d))s.days.push(d);save();render()};
+      el('span',n+' · '+t.n,l)});
+  });
+  if(keys.length>7){const m=el('button',weekOnly?'Show all days':'Show this week',z);m.className='alt';m.onclick=()=>{weekOnly=!weekOnly;combined()}}
+}
+const base2=render;
+render=function(){base2();combined()};
+$('qa').onclick=()=>{
+  if(busy)return say('Please wait for this to finish.');
+  const n=$('qs').value,s=ALL.subs[n]=ALL.subs[n]||{},date=$('qd').value||s.date,list=$('qt').value.split('\n').map(x=>x.trim()).filter(Boolean);
+  if(!date||new Date(date+'T00:00')<=today())return say('Pick an exam date after today for '+n+'.');
+  if(!list.length)return say('Type at least one task.');
+  s.date=date;s.topics=[...(s.topics||[]),...list.map(x=>({u:'Tasks',n:x,done:false}))];
+  $('qt').value=$('qd').value='';save();say('Added '+list.length+' task(s) to '+n+'.');render();
+};
+$('lim').onchange=e=>{ALL.limit=Math.min(30,Math.max(1,Math.round(+e.target.value)||5));save();combined()};
+render();
+</script>
+</body>
+</html>
